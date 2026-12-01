@@ -1,0 +1,59 @@
+-----------------------------------------------------------
+Test for cleaned raw data
+cleaned: 93304 plays, 9232 sessions, 14228 different songs
+
+songs in the test (node number: name):
+  0: Sun - Gildas Kitsunй Club Night Short Remix - Two Door Cinema Club
+  1: Weekend Wars - MGMT
+  2: Drinking from the Bottle (feat. Tinie Tempah) - Calvin Harris
+  3: Electric Feel - MGMT
+  4: Born To Die - Lana Del Rey
+  5: Do I Wanna Know? - Arctic Monkeys
+  6: Take a Walk - Passion Pit
+  7: Heaven - Emeli Sandé
+  8: Impossible - James Arthur
+  9: Off To The Races - Lana Del Rey
+  10: The Youth - MGMT
+
+session 1 (session #1 in the data, 2013-07-08 02:45 UTC):
+  2 -> 4 -> 9
+
+session 2 (session #2 in the data, 2013-07-08 03:17 UTC):
+  8 -> 0 -> 7 -> 5 -> 1 -> 10 -> 3 -> 6
+
+P (rounded):
+[[0. 0. 0. 0. 0. 0. 0. 1. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 0. 0. 0. 0. 0. 1.]
+ [0. 0. 0. 0. 1. 0. 0. 0. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 0. 1. 0. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 0. 0. 0. 0. 1. 0.]
+ [0. 1. 0. 0. 0. 0. 0. 0. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 0. 0. 0. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 1. 0. 0. 0. 0. 0.]
+ [1. 0. 0. 0. 0. 0. 0. 0. 0. 0. 0.]
+ [0. 0. 0. 0. 0. 0. 0. 0. 0. 0. 0.]
+ [0. 0. 0. 1. 0. 0. 0. 0. 0. 0. 0.]]
+dead ends (nothing follows them): [6, 9]
+
+pi (alpha = 0.85): [0.059 0.119 0.032 0.145 0.059 0.102 0.155 0.082 0.032 0.082 0.133]
+pi from power method: [0.059 0.119 0.032 0.145 0.059 0.102 0.155 0.082 0.032 0.082 0.133]
+rows of G add to 1: True
+pi adds to 1: True
+pi G = pi: True
+
+song, pi, share, rank in pi, rank in plays
+Sun - Gildas Kitsunй Club Night Short Remix - Two Door Cinema Club 0.059 0.091 8 1
+Weekend Wars - MGMT 0.119 0.091 4 1
+Drinking from the Bottle (feat. Tinie Tempah) - Calvin Harris 0.032 0.091 10 1
+Electric Feel - MGMT 0.145 0.091 2 1
+Born To Die - Lana Del Rey 0.059 0.091 8 1
+Do I Wanna Know? - Arctic Monkeys 0.102 0.091 5 1
+Take a Walk - Passion Pit 0.155 0.091 1 1
+Heaven - Emeli Sandé 0.082 0.091 6 1
+Impossible - James Arthur 0.032 0.091 10 1
+Off To The Races - Lana Del Rey 0.082 0.091 6 1
+The Youth - MGMT 0.133 0.091 3 1
+
+alpha = 0.7: [0.07  0.114 0.041 0.126 0.07  0.105 0.13  0.09  0.041 0.09  0.121]
+alpha = 0.85: [0.059 0.119 0.032 0.145 0.059 0.102 0.155 0.082 0.032 0.082 0.133]
+alpha = 0.95: [0.051 0.119 0.026 0.159 0.051 0.098 0.178 0.075 0.026 0.075 0.14 ]

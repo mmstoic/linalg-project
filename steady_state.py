@@ -1,9 +1,25 @@
+"""
+Download the csv of the data using:
+
+curl -L -o ./shopify-streaming-history-dataset.zip\
+  https://www.kaggle.com/api/v1/datasets/download/arshmankhalid/shopify-streaming-history-dataset
+
+"""
+
+
+
 # Steps 5-7: find pi for G, compare with play share, try different alphas
 # rows of G add to 1, so pi is a row vector and pi G = pi
 
 import numpy as np
 
+# imported stuff for the cleaned up data
+from clean_data import clean_data, make_nodes, pick_two_sessions
 
+
+# using P (transition matrix), build G which fills in the gaps of songs that
+# don't following songs, and applies the Page Rank formula so we get our final
+# matrix of probabilities
 def build_G(P, alpha):
     P = np.array(P, dtype=float)
     n = len(P)
@@ -12,6 +28,10 @@ def build_G(P, alpha):
         if P[i].sum() == 0:
             P[i] = 1 / n
     J = np.ones((n, n))
+    # returns the page rank
+    # alpha * P multiplies every entry in the matrix by alpha
+    # then calculate (1 - alpha) * J / n
+    # add this value to every entry in the matrix to get our final probabilities
     return alpha * P + (1 - alpha) * J / n
 
 
@@ -67,6 +87,7 @@ def try_alphas(P, songs, alphas=[0.70, 0.85, 0.95]):
         print(f"alpha = {a}:", np.round(pi, 3))
 
 
+# make the transition matrix from listening sessions
 # helper for the toy example: count transitions in each session, then divide each row by its total
 def make_P(sessions, n):
     C = np.zeros((n, n))
@@ -79,29 +100,75 @@ def make_P(sessions, n):
             P[i] = C[i] / C[i].sum()
     return P
 
+# for testing the cleaned data
+def quick_test(path, first_session=1, min_len=3, max_len=8, alpha=0.85):
+        df = clean_data(path)
+        print(f"cleaned: {len(df)} plays, {df['session'].nunique()} sessions, "
+            f"{df['spotify_track_uri'].nunique()} different songs\n")
+
+        small = pick_two_sessions(df, first_session, min_len, max_len)
+        small, sessions, plays, songs, n = make_nodes(small, add_other=False)
+
+        print("songs in the test (node number: name):")
+        for i, s in enumerate(songs):
+            print(f"  {i}: {s}")
+        for k, (sid, g) in enumerate(small.groupby("session")):
+            when = g["ts"].iloc[0].strftime("%Y-%m-%d %H:%M")
+            print(f"\nsession {k + 1} (session #{sid} in the data, {when} UTC):")
+            print("  " + " -> ".join(str(x) for x in g["node"]))
+
+        np.set_printoptions(linewidth=150, suppress=True)
+        P = make_P(sessions, n)
+        print("\nP (rounded):")
+        print(np.round(P, 3))
+        dead = [i for i in range(n) if P[i].sum() == 0]
+        print("dead ends (nothing follows them):", dead)
+
+        G = build_G(P, alpha)
+        pi = find_pi(G)
+        print(f"\npi (alpha = {alpha}):", np.round(pi, 3))
+        print("pi from power method:", np.round(power_method(G), 3))
+        check(G, pi)
+        print()
+        compare(pi, plays, songs)
+        print()
+        try_alphas(P, songs)
+        return small, P, pi
+
 
 if __name__ == "__main__":
     songs = ["song 1", "song 2", "song 3", "song 4"]
 
-    # Example 1: 1->2, 1->3, 2->3, 2->4 (songs 3 and 4 are dead ends)
-    P1 = np.array([[0, 0.5, 0.5, 0],
-                   [0, 0, 0.5, 0.5],
-                   [0, 0, 0, 0],
-                   [0, 0, 0, 0]])
-    G1 = build_G(P1, 0.85)
-    pi1 = find_pi(G1)
-    print("Example 1 (alpha = 0.85)")
-    print("pi from eigenvector:", np.round(pi1, 3))
-    print("pi from power method:", np.round(power_method(G1), 3))
-    print("expected: [0.165 0.235 0.335 0.265]")
-    check(G1, pi1)
+    # # Example 1: 1->2, 1->3, 2->3, 2->4 (songs 3 and 4 are dead ends)
+    # # don't call make_P since we are giving the transition matrix
+    # P1 = np.array([[0, 0.5, 0.5, 0],
+    #                [0, 0, 0.5, 0.5],
+    #                [0, 0, 0, 0],
+    #                [0, 0, 0, 0]])
+    # G1 = build_G(P1, 0.85)
+    # pi1 = find_pi(G1)
+    # print("Example 1 (alpha = 0.85)")
+    # print("pi from eigenvector:", np.round(pi1, 3))
+    # print("pi from power method:", np.round(power_method(G1), 3))
+    # print("expected: [0.165 0.235 0.335 0.265]")
+    # check(G1, pi1)
 
-    # Example 2: sessions (1,2,3,1,2,4) and (3,1,2,3), songs numbered from 0
-    sessions = [[0, 1, 2, 0, 1, 3], [2, 0, 1, 2]]
-    plays = np.array([3, 3, 3, 1])
-    P2 = make_P(sessions, 4)
-    pi2 = find_pi(build_G(P2, 0.85))
-    print("\nExample 2: pi vs play share (alpha = 0.85)")
-    compare(pi2, plays, songs)
-    print("\nExample 2: different alphas")
-    try_alphas(P2, songs)
+    # # Example 2: sessions (1,2,3,1,2,4) and (3,1,2,3), songs numbered from 0
+    # sessions = [[0, 1, 2, 0, 1, 3], [2, 0, 1, 2]]
+    # plays = np.array([3, 3, 3, 1])
+    # P2 = make_P(sessions, 4)
+    # pi2 = find_pi(build_G(P2, 0.85))
+    # print("\nExample 2: pi vs play share (alpha = 0.85)")
+    # compare(pi2, plays, songs)
+    # print("\nExample 2: different alphas")
+    # try_alphas(P2, songs)
+
+    print("-----------------------------------------------------------")
+
+    print("Test for cleaned raw data")
+    quick_test("spotify_history.csv") 
+
+    
+
+    
+
