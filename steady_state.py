@@ -103,28 +103,23 @@ def get_ranks(values):
     return pd.Series(values).rank(ascending=False, method="average").values
 
 
-# step 10: compare pi with play share for songs with more than `cutoff` plays.
-# pi is computed on ALL songs; here pi and play share are both rescaled to add up to 1
-# over the reported songs, so they can be compared directly.
+# step 10: compare pi with play share for every song (songs with few plays were already dropped by clean_data).
+# pi and play share are used as they are, no rescaling: both add up to 1 over all songs.
 # Returns a table (one row per song, most played first) and a summary; prints nothing.
 # opens / ends (from session_position): add those columns and their correlation with log(pi / play share).
-def compare(pi, plays, songs, cutoff=20, opens=None, ends=None):
-    keep = plays > cutoff
-    share = plays[keep] / plays[keep].sum()
-    p = pi[keep] / pi[keep].sum()
-    table = pd.DataFrame({"song": np.array(songs)[keep], "plays": plays[keep],
-                          "share": share, "pi": p, "pi_over_share": p / share,
-                          "rank_plays": get_ranks(share), "rank_pi": get_ranks(p)})
+def compare(pi, plays, songs, opens=None, ends=None):
+    share = plays / plays.sum()
+    table = pd.DataFrame({"song": songs, "plays": plays,
+                          "share": share, "pi": pi, "pi_over_share": pi / share,
+                          "rank_plays": get_ranks(share), "rank_pi": get_ranks(pi)})
     # the rank correlation is undefined (nan) when every song has the same play count, e.g. in the quick test
     same = table["rank_plays"].nunique() < 2 or table["rank_pi"].nunique() < 2
-    summary = {"songs": int(keep.sum()),
-               "rank_corr": np.nan if same else np.corrcoef(table["rank_plays"], table["rank_pi"])[0, 1],
-               "pi_on_reported": pi[keep].sum(),          # before rescaling
-               "plays_on_reported": plays[keep].sum() / plays.sum()}
+    summary = {"songs": len(table),
+               "rank_corr": np.nan if same else np.corrcoef(table["rank_plays"], table["rank_pi"])[0, 1]}
     # log so that 0.5 and 2 are equally far from 1
     for name, frac in [("opens", opens), ("ends", ends)]:
         if frac is not None:
-            table[name] = frac[keep]
+            table[name] = frac
             summary[f"{name}_corr"] = np.corrcoef(table[name], np.log(table["pi_over_share"]))[0, 1]
 
     return table, summary
@@ -144,7 +139,7 @@ def make_P(sessions, n):
 
 # Full analysis, steps 1-10: clean the raw data (1-5) -> number songs (6) -> P (7) -> for each alpha:
 # G (8) -> pi and checks (9) -> compare with play share (10). Saves one table with every alpha side by side.
-def run_analysis(raw=RAW, years=YEARS, alphas=(0.85, 0.95), cutoff=20, out="results/pi_vs_plays.csv"):
+def run_analysis(raw=RAW, years=YEARS, alphas=(0.85, 0.95), out="results/pi_vs_plays.csv"):
     df = clean_data(raw, years)
     df, sessions, plays, songs, n = make_nodes(df)
     print(f"cleaned {years[0]}-{years[-1]}: {len(df)} plays, {len(sessions)} sessions, {n} songs")
@@ -159,7 +154,7 @@ def run_analysis(raw=RAW, years=YEARS, alphas=(0.85, 0.95), cutoff=20, out="resu
         pi, steps = power_method(G)
         print(f"\n========== alpha = {a}: pi found in {steps} steps ==========")
         check(G, pi)
-        table, summaries[a] = compare(pi, plays, songs, cutoff, opens=opens, ends=ends)
+        table, summaries[a] = compare(pi, plays, songs, opens=opens, ends=ends)
         if combined is None:
             combined = table[["song", "plays", "share", "rank_plays", "opens", "ends"]].copy()
         combined[f"pi_{a}"] = table["pi"]
@@ -221,7 +216,7 @@ def run_analysis(raw=RAW, years=YEARS, alphas=(0.85, 0.95), cutoff=20, out="resu
 #     pi_pm, steps = power_method(G)
 #     print(f"pi from power method ({steps} steps):", np.round(pi_pm, 3))
 #     check(G, pi)
-#     compare(pi, plays, songs, cutoff=0)   # cutoff=0: every song in the test
+#     compare(pi, plays, songs)
 #     print()
 #     try_alphas(P)
 #     return small, P, pi
