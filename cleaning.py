@@ -4,7 +4,8 @@
 #   2. drop broken rows and duplicates, and merge releases of the same song (same title + artist) into one song_id
 #   3. filter years: keep only 2020-2021
 #   4. drop short plays (under 30 s)
-#   5. split sessions (new session after a gap of more than 15 minutes)
+#   5. keep only songs with at least 10 plays (keep_frequent_songs)
+#   6. split sessions (new session after a gap of more than 15 minutes)
 #
 # Download the raw data with:
 #   curl -L -o ./shopify-streaming-history-dataset.zip \
@@ -26,6 +27,14 @@ def to_bool(col):
     return text.map({"true": True, "false": False, "1": True, "0": False})
 
 
+def keep_frequent_songs(df, min_plays=10, key="song_id"):
+    """
+    Keep only the plays of songs (song_id, releases merged) that have at least min_plays plays in df.
+    """
+    counts = df[key].value_counts()
+    return df[df[key].isin(counts.index[counts >= min_plays])]
+
+
 def split_sessions(df, gap_minutes=15):
     """
     Number the listening sessions: a new session starts when (this play's start) - (previous play's end)
@@ -38,11 +47,12 @@ def split_sessions(df, gap_minutes=15):
     return df
 
 
-def clean_data(data, years=None, min_ms=30_000, gap_minutes=15):
+def clean_data(data, years=None, min_ms=30_000, min_plays=10, gap_minutes=15):
     """
     data: path to the raw csv, or a DataFrame that is already loaded
     years: keep only plays that ended in these years, e.g. (2020, 2021). None keeps every year.
     min_ms: plays shorter than this are dropped (default 30 s)
+    min_plays: songs with fewer plays than this (after steps 3-4) are dropped (default 10)
     gap_minutes: a gap longer than this starts a new session
     Returns one row per play, sorted by time, with columns start, session, label, song_id added.
     """
@@ -78,5 +88,9 @@ def clean_data(data, years=None, min_ms=30_000, gap_minutes=15):
     # 4. drop short plays (before splitting sessions, so A -> (2 s of B) -> C counts as A -> C)
     df = df[df["ms_played"] >= min_ms]
 
-    # 5. split sessions
+    # 5. keep only songs with at least min_plays plays (after steps 3-4, so the count is of the plays that
+    #    are analysed; before splitting sessions, so A -> (rare song) -> C counts as A -> C, like short plays)
+    df = keep_frequent_songs(df, min_plays)
+
+    # 6. split sessions
     return split_sessions(df, gap_minutes)

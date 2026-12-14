@@ -1,4 +1,4 @@
-# Makes Figures 2-5 for the report.
+# Makes Figures 2-5 and Tables 1-3 for the report.
 # Run steady_state.py first so that results/pi_vs_plays.csv exists, then: python3 make_figures.py
 
 import os
@@ -116,10 +116,11 @@ plt.close(f)
 f, ax = plt.subplots(figsize=(6.6, 5.2))
 cmap = matplotlib.colors.LinearSegmentedColormap.from_list("b", ["#cce3fd", "#257de0", "#0e3d7e"])
 sc = ax.scatter(d.share*100, d.pi*100, c=d.opens*100, cmap=cmap, s=34, edgecolor="white", linewidth=0.6, zorder=3, vmin=0, vmax=35)
-ax.plot([0.48, 1.5], [0.48, 1.5], "--", color=INK2, lw=1)
-ax.text(1.33, 1.4, "π = play share", color=INK2, fontsize=8, rotation=38)
-ax.set_xlim(0.5, 1.5)
-ax.set_ylim(0.33, 1.5)
+lo, hi = 0, max(d.share.max(), d.pi.max()) * 100 * 1.08
+ax.plot([lo, hi], [lo, hi], "--", color=INK2, lw=1)
+ax.text(hi * 0.93, hi * 0.97, "π = play share", color=INK2, fontsize=8, rotation=38, ha="right", va="top")
+ax.set_xlim(lo, hi)
+ax.set_ylim(lo, hi)
 labels = {"In the Blood": (-70, -22), "I Feel Fine": (-20, 14), "Like a Rolling Stone": (10, -4), "Dominoes": (10, -4), "Day Tripper": (10, -6)}
 for t, offset in labels.items():
     r = d[d.title == t].iloc[0]
@@ -131,8 +132,10 @@ cb.outline.set_visible(False)
 ax.set_xlabel("Play share (%)")
 ax.set_ylabel("Long-run share π (%), α = 0.85")
 rho = spearmanr(d.share, d.pi)[0]
-add_title(ax, "Figure 3. Random-walk share vs play share (150 songs)")
-ax.text(0.52, 1.44, f"Spearman ρ = {rho:.2f}\n87 of 150 songs within ±10%", fontsize=8.5, color=INK, va="top")
+near = ((d.ratio - 1).abs() <= 0.1).sum()
+add_title(ax, f"Figure 3. Random-walk share vs play share ({len(d)} songs)")
+ax.text(0.03, 0.97, f"Spearman ρ = {rho:.2f}\n{near} of {len(d)} songs within ±10%", fontsize=8.5, color=INK, va="top",
+        transform=ax.transAxes)
 f.savefig(OUT + "fig3_pi_vs_share.png")
 plt.close(f)
 
@@ -150,11 +153,11 @@ for i, (_, r) in enumerate(m.iterrows()):
     t = r.title.split(" - ")[0]
     ax.text(-0.02, y, f"{t}  ({r.opens*100:.0f}%)", ha="right", va="center", fontsize=8.5, color=INK, transform=ax.get_yaxis_transform())
 ax.set_yticks([])
-ax.set_xlim(0, 152)
+ax.set_xlim(0, len(d) * 1.02)
 ax.set_ylim(-0.7, 10.2)
 ax.axhline(4.5, color="#bbb", lw=0.8)
-ax.text(3, 9.6, "Rise in π", color=BLUE, fontsize=9, fontweight="bold", va="center")
-ax.text(3, 4.0, "Fall in π", color=ORANGE, fontsize=9, fontweight="bold", va="center")
+ax.text(0.01, 9.6, "Rise in π", color=BLUE, fontsize=9, fontweight="bold", va="center", transform=ax.get_yaxis_transform())
+ax.text(0.01, 4.0, "Fall in π", color=ORANGE, fontsize=9, fontweight="bold", va="center", transform=ax.get_yaxis_transform())
 ax.set_xlabel("Rank (1 = top)     ○ rank by plays    ● rank by π (α = 0.85)")
 ax.text(-0.02, 10.0, "Song (% of plays that start a session)", ha="right", fontsize=8, color=INK2, transform=ax.get_yaxis_transform())
 add_title(ax, "Figure 4. The ten songs whose π differs most from play share")
@@ -172,10 +175,11 @@ xs = np.linspace(0, d.opens.max(), 50)
 a.plot(xs*100, np.exp(np.polyval(fit, xs)), color=INK, lw=1.6)
 a.axhline(1, ls="--", color=INK2, lw=1)
 a.set_yscale("log")
-a.set_yticks([0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3], ["0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3"])
+ticks = [t for t in [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 1.8, 2] if d.ratio.min() * 0.95 <= t <= d.ratio.max() * 1.05]
+a.set_yticks(ticks, [f"{t:.1f}" for t in ticks])
 a.minorticks_off()
 r = pearsonr(d.opens, np.log(d.ratio))[0]
-a.text(24, 1.27, f"r = {r:.2f}", fontsize=9, color=INK)
+a.text(0.97, 0.95, f"r = {r:.2f}", fontsize=9, color=INK, ha="right", transform=a.transAxes)
 a.set_xlabel("% of the song's plays that start a session")
 a.set_ylabel("π ÷ play share (log scale)")
 a.set_title("(a) Each dot is one song", loc="left", fontsize=9.5, color=INK2)
@@ -188,12 +192,15 @@ g = d.groupby("bin", observed=True).ratio.agg(["mean", "count", "sem"])
 cols = [BLUE if v >= 1 else ORANGE for v in g["mean"]]
 b.bar(range(len(g)), g["mean"] - 1, bottom=1, color=cols, width=0.62, edgecolor="white")
 b.errorbar(range(len(g)), g["mean"], yerr=g["sem"], fmt="none", ecolor=INK2, elinewidth=1, capsize=3)
-for i, (mu, n) in enumerate(zip(g["mean"], g["count"])):
-    b.text(i, mu + (0.025 if mu >= 1 else -0.04), f"{mu:.2f}", ha="center", fontsize=8, color=INK)
-    b.text(i, 0.715, f"n={n}", ha="center", fontsize=7.5, color=INK2)
+ylo = min(0.9, (g["mean"] - g["sem"]).min() - 0.08)
+yhi = max(1.1, (g["mean"] + g["sem"]).max() + 0.06)
+for i, (mu, se) in enumerate(zip(g["mean"], g["sem"])):
+    b.text(i, mu + se + 0.01 if mu >= 1 else mu - se - 0.01, f"{mu:.2f}", ha="center", va="bottom" if mu >= 1 else "top",
+           fontsize=8, color=INK)
 b.axhline(1, color=INK2, lw=1)
-b.set_xticks(range(len(g)), bin_names)
-b.set_ylim(0.70, 1.22)
+b.set_xticks(range(len(g)), [f"{name}\nn={n}" for name, n in zip(bin_names, g["count"])])
+b.tick_params(axis="x", labelsize=8)
+b.set_ylim(ylo, yhi)
 b.grid(axis="x", visible=False)
 b.set_xlabel("% of plays that start a session")
 b.set_ylabel("Average π ÷ play share")
@@ -201,3 +208,197 @@ b.set_title("(b) Songs grouped by how often they open a session (±1 SE)", loc="
 f.suptitle("Figure 5. Songs that often start a session rank lower in π", x=0.125, ha="left", fontsize=11, fontweight="bold", color=INK, y=1.02)
 f.savefig(OUT + "fig5_session_starts.png")
 plt.close(f)
+
+
+# Tables 1 and 2: year-by-year stats of the cleaned data (same statistics as the table in exploration.ipynb)
+from cleaning import RAW, clean_data
+
+
+def dead_end_songs(df, key="song_id"):
+    # songs never followed by another song in a session (every play is the last of its session)
+    last_in_session = df.groupby("session").tail(1).index
+    followed = set(df.drop(last_in_session)[key])
+    return set(df[key].unique()) - followed
+
+
+def year_stats(df, key="song_id"):
+    # one row per year, plus "All" for every year in df together
+    def row(x):
+        plays_per_song = x[key].value_counts()
+        dead = dead_end_songs(x, key)
+        return {
+            "Plays": len(x),
+            "Sessions": x["session"].nunique(),
+            "Songs (Spotify IDs)": x["spotify_track_uri"].nunique(),
+            "Nodes (merged songs)": x[key].nunique(),
+            "Dead ends": len(dead),
+            "Dead ends (% of nodes)": 100 * len(dead) / x[key].nunique(),
+            "Median plays per song": plays_per_song.median(),
+            "Median song share (%)": 100 * (plays_per_song / len(x)).median(),
+        }
+    rows = {str(y): row(x) for y, x in df.groupby(df["ts"].dt.year)}
+    if len(rows) > 1:
+        rows["All"] = row(df)
+    return pd.DataFrame(rows).T
+
+
+def fmt_stats(t):
+    out = pd.DataFrame(index=t.index)
+    for c in ["Plays", "Sessions", "Songs (Spotify IDs)", "Nodes (merged songs)", "Dead ends"]:
+        out[c] = t[c].map(lambda v: f"{v:,.0f}")
+    out["Dead ends (% of nodes)"] = t["Dead ends (% of nodes)"].map(lambda v: f"{v:.1f}%")
+    out["Median plays per song"] = t["Median plays per song"].map(lambda v: f"{v:g}")
+    out["Median song share (%)"] = t["Median song share (%)"].map(lambda v: f"{v:.4f}%")
+    return out
+
+
+def draw_table(t, title, path):
+    # one column per year (and "All"), one row per statistic, like the table in exploration.ipynb
+    shown = fmt_stats(t).T
+    headers = [""] + list(shown.columns)
+    cells = [[stat] + list(r) for stat, r in shown.iterrows()]
+    label_in, col_in = 2.4, 0.9                            # column widths in inches
+    width = label_in + col_in * (len(headers) - 1)
+    first, other = label_in / width, col_in / width
+    f, ax = plt.subplots(figsize=(width, 0.3 * (len(cells) + 2)))
+    ax.axis("off")
+    tb = ax.table(cellText=cells, colLabels=headers, loc="upper center", cellLoc="right", colLoc="right")
+    tb.auto_set_font_size(False)
+    tb.set_fontsize(8.5)
+    tb.scale(1, 1.5)
+    for (i, j), c in tb.get_celld().items():
+        c.set_width(first if j == 0 else other)
+        c.set_edgecolor("white")
+        c.set_text_props(color=INK)
+        if j == 0:
+            c.set_text_props(ha="left")
+            c._loc = "left"
+        if i == 0:
+            c.set_text_props(fontweight="bold")
+            c.set_facecolor("white")
+            c.visible_edges = "B"
+            c.set_edgecolor(INK2)
+        elif headers[j] == "All":
+            c.set_facecolor(LIGHT)
+            c.set_text_props(fontweight="bold")
+        else:
+            c.set_facecolor("#f7f7f7" if i % 2 == 0 else "white")
+    ax.set_title(title, loc="left", fontsize=11, fontweight="bold", color=INK)
+    f.savefig(path)
+    plt.close(f)
+
+
+os.makedirs("results", exist_ok=True)
+raw = pd.read_csv(RAW, encoding="utf-8-sig")
+for name, years, title in [
+    ("table1_all_years", None, "Table 1. Cleaned data by year, all years"),
+    ("table2_2017_2018", (2017, 2018), "Table 2. Cleaned data by year, 2017–2018"),
+]:
+    t = year_stats(clean_data(raw, years))
+    t.T.to_csv(f"results/{name}.csv")
+    draw_table(t, title, OUT + name + ".png")
+    print(title)
+    print(fmt_stats(t).T.to_string(), "\n")
+
+
+# Table 3: the 25 most-played songs, their rank by plays vs by pi (alpha = 0.85)
+top = d.copy()
+top["rank_p"] = top.share.rank(ascending=False, method="min").astype(int)   # ties share the best rank
+top = top[top.rank_p <= 25].sort_values(["rank_p", "rank_pi_0.85"])
+top["rank_pi"] = top["rank_pi_0.85"].astype(int)
+top["rank_pi95"] = top["rank_pi_0.95"].astype(int)
+top["ratio95"] = top["pi_over_share_0.95"]
+top["move"] = top.rank_p - top.rank_pi                                       # > 0: higher in pi
+top["artist"] = top.short.str.rsplit(" - ", n=1).str[1]
+top["name"] = top.title.str.split(" - ").str[0]
+top[["rank_p", "name", "artist", "plays", "share", "pi", "ratio", "rank_pi", "move",
+     "pi_0.95", "ratio95", "rank_pi95", "opens", "ends"]].to_csv("results/table3_top25.csv", index=False)
+
+arrow = lambda m: "–" if m == 0 else (f"▲ {m:g}" if m > 0 else f"▼ {-m:g}")
+# (header, width in inches, text for one row)
+cols = [("Rank\n(plays)", 0.55, lambda r: str(r.rank_p)),
+        ("Song", 2.85, lambda r: r["name"]),
+        ("Artist", 2.95, lambda r: r.artist),
+        ("Plays", 0.5, lambda r: str(r.plays)),
+        ("Play\nshare", 0.65, lambda r: f"{r.share*100:.2f}%"),
+        ("π", 0.75, lambda r: f"{r.pi*100:.2f}%"),
+        ("π ÷\nshare", 0.75, lambda r: f"{r.ratio:.2f}"),
+        ("Rank\n(π)", 0.7, lambda r: str(r.rank_pi)),
+        ("Change", 0.75, lambda r: arrow(r.move)),
+        ("π ", 0.75, lambda r: f"{r['pi_0.95']*100:.2f}%"),
+        ("π ÷\nshare ", 0.75, lambda r: f"{r.ratio95:.2f}"),
+        ("Rank\n(π) ", 0.7, lambda r: str(r.rank_pi95)),
+        ("Starts a\nsession", 0.75, lambda r: f"{r.opens*100:.0f}%"),
+        ("Ends a\nsession", 0.75, lambda r: f"{r.ends*100:.0f}%")]
+headers = [c[0] for c in cols]
+widths = [c[1] for c in cols]
+cells = [[c[2](r) for c in cols] for _, r in top.iterrows()]
+W = sum(widths)
+ratio_cmap = matplotlib.colors.LinearSegmentedColormap.from_list("r", [ORANGE, "white", BLUE])
+ratio_norm = matplotlib.colors.TwoSlopeNorm(vmin=0.75, vcenter=1, vmax=1.25)
+opens_cmap = matplotlib.colors.LinearSegmentedColormap.from_list("o", ["white", "#7a7a7a"])
+
+f, ax = plt.subplots(figsize=(W, 0.24 * (len(cells) + 3)))
+ax.axis("off")
+tb = ax.table(cellText=cells, colLabels=headers, loc="upper center", cellLoc="right", colLoc="right")
+tb.auto_set_font_size(False)
+tb.set_fontsize(8)
+tb.scale(1, 1.25)
+for (i, j), c in tb.get_celld().items():
+    c.set_width(widths[j] / W)
+    c.set_edgecolor("white")
+    c.set_text_props(color=INK)
+    if j in (1, 2):
+        c.set_text_props(ha="left")
+        c._loc = "left"
+    if i == 0:
+        c.set_height(c.get_height() * 1.9)
+        c.set_text_props(fontweight="bold")
+        c.visible_edges = "B"
+        c.set_edgecolor(INK2)
+        continue
+    r = top.iloc[i - 1]
+    c.set_facecolor("#f7f7f7" if i % 2 == 0 else "white")
+    h = headers[j]
+    if "÷" in h:     # blue = higher in pi than in plays, orange = lower
+        v = r.ratio if j == 6 else r.ratio95
+        c.set_facecolor(ratio_cmap(ratio_norm(v)))
+        if abs(v - 1) > 0.1:
+            c.set_text_props(fontweight="bold")
+    if h.startswith("Change") and r.move != 0:
+        c.set_text_props(color=BLUE if r.move > 0 else ORANGE, fontweight="bold" if abs(r.move) >= 10 else "normal")
+    if h.startswith(("Starts", "Ends")):   # darker = happens more often
+        v = r.opens if h.startswith("Starts") else r.ends
+        c.set_facecolor(opens_cmap(min(v / 0.35, 1) * 0.6))
+        if v >= 0.2:
+            c.set_text_props(color="white", fontweight="bold")
+ax.set_title("Table 3. The 25 most-played songs: rank by plays vs rank by π",
+             loc="left", fontsize=11, fontweight="bold", color=INK, pad=26)
+f.canvas.draw()
+# a layer above the pi columns naming the alpha they use (headers ending in a space are the alpha = 0.95 ones)
+cell_box = lambda j: tb[0, j].get_window_extent(f.canvas.get_renderer()).transformed(f.transFigure.inverted())
+for first_col, last_col, label in [(5, 8, "α = 0.85"), (9, 11, "α = 0.95")]:
+    x0, x1, top_y = cell_box(first_col).x0, cell_box(last_col).x1, cell_box(first_col).y1
+    f.add_artist(plt.Line2D([x0 + 0.004, x1 - 0.004], [top_y + 0.004] * 2, color=INK2, lw=0.8, transform=f.transFigure))
+    f.text((x0 + x1) / 2, top_y + 0.009, label, ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=INK)
+bb = tb.get_window_extent(f.canvas.get_renderer()).transformed(f.transFigure.inverted())
+from matplotlib.patches import Patch
+key = [Patch(fc=BLUE, label="Blue: π above play share (▲ = rises in rank by π)"),
+       Patch(fc=ORANGE, label="Orange: π below play share (▼ = falls in rank by π)"),
+       Patch(fc="#9a9a9a", label="Gray: often starts / ends a session (darker = more often)")]
+f.legend(handles=key, loc="upper left", bbox_to_anchor=(bb.x0, bb.y0 - 0.005), ncol=3, frameon=False,
+         fontsize=7.5, handlelength=1.2, handleheight=1.0, columnspacing=1.8, borderaxespad=0)
+f.text(bb.x0, bb.y0 - 0.045,
+       f"Change: places moved from rank by plays to rank by π at α = 0.85 (out of {len(d)}).   "
+       "Starts / ends a session: % of the song's plays that are the first / last song of a session.",
+       fontsize=7, color=INK2, va="top")
+f.savefig(OUT + "table3_top25.png")
+plt.close(f)
+
+up, down = top[top.ratio >= 1], top[top.ratio < 1]
+print(f"Table 3: {len(top)} songs; pi >= share: {len(up)} songs, mean opens {up.opens.mean():.1%}; "
+      f"pi < share: {len(down)} songs, mean opens {down.opens.mean():.1%}")
+print("biggest falls:", top.nsmallest(4, "move")[["name", "move", "opens"]].values.tolist())
+print("biggest rises:", top.nlargest(4, "move")[["name", "move", "opens"]].values.tolist())
+print("spearman(opens, log ratio) top25:", spearmanr(top.opens, np.log(top.ratio))[0])
+print("spearman(ends, log ratio) top25:", spearmanr(top.ends, np.log(top.ratio))[0])
